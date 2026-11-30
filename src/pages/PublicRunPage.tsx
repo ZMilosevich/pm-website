@@ -242,7 +242,7 @@ export function PublicRunPage({
       : Math.min((visibleAttendeeCount / capacity) * 100, 100);
   const hasAppAction = status === "open" || status === "full";
   const actionUrl = kind === "race" && status === "past"
-    ? "https://pacematcher.com/app/explore"
+    ? "https://app.pacematcher.com/app/explore"
     : hasAppAction ? "#run-download" : "/#runclubs";
   const paceTolerance = units === "mi" ? "15 sec/mi" : "9 sec/km";
   const description = event.description.replace("15 sec/mi", paceTolerance);
