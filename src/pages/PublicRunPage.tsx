@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Header } from "../components/Header";
 import { PublicRunMap } from "../components/PublicRunMap";
 import { RunCountdown } from "../components/RunCountdown";
@@ -122,7 +122,7 @@ function getEventContent(status: EventStatus, city: string, kind: EventKind) {
         actionLabel: "See more races",
         reassurance: "This race has ended. Explore other events in PaceMatcher.",
         joinTitle: "Past race",
-        tag: `Past race · ${city}`,
+        tag: `Race over · ${city}`,
       };
     case "cancelled":
       return {
@@ -186,6 +186,7 @@ export function PublicRunPage({
 }) {
   const [units, setUnits] = useState<Units>("mi");
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
+  const [now, setNow] = useState(Date.now);
   const shareInputRef = useRef<HTMLInputElement>(null);
   const dateFormatter = new Intl.DateTimeFormat("en-US", {
     timeZone: event.timezone,
@@ -201,8 +202,26 @@ export function PublicRunPage({
   });
   const startsAt = new Date(event.startsAt);
   const kind = event.kind ?? "run";
+  const raceCanEnd = kind === "race" && (event.status === "open" || event.status === "full");
+  const raceDateFormatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: event.timezone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  });
+  const raceDatePassed = raceCanEnd && now >= startsAt.getTime() &&
+    raceDateFormatter.format(now) !== raceDateFormatter.format(startsAt);
+  const status = raceDatePassed ? "past" : event.status;
+
+  useEffect(() => {
+    if (!raceCanEnd || raceDatePassed) return;
+
+    const interval = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(interval);
+  }, [raceCanEnd, raceDatePassed]);
+
   const organizerName = event.organizer?.name ?? event.club?.name ?? "";
-  const content = getEventContent(event.status, event.city, kind);
+  const content = getEventContent(status, event.city, kind);
   const distances =
     event.distances?.length
       ? event.distances
@@ -221,7 +240,7 @@ export function PublicRunPage({
     capacity === undefined
       ? 0
       : Math.min((visibleAttendeeCount / capacity) * 100, 100);
-  const hasAppAction = event.status === "open" || event.status === "full";
+  const hasAppAction = status === "open" || status === "full";
   const actionUrl = hasAppAction ? "#run-download" : "/#runclubs";
   const paceTolerance = units === "mi" ? "15 sec/mi" : "9 sec/km";
   const description = event.description.replace("15 sec/mi", paceTolerance);
@@ -251,10 +270,10 @@ export function PublicRunPage({
       <Header homeLinkBase="/" />
 
       <main
-        className={`run-page ${event.status === "past" ? "run-page--past" : ""}`.trim()}
+        className={`run-page ${status === "past" ? "run-page--past" : ""}`.trim()}
         id="run-main"
       >
-        {event.status === "cancelled" && (
+        {status === "cancelled" && (
           <aside className="run-page__banner" role="status">
             This event has been cancelled by {organizerName}.
           </aside>
@@ -474,7 +493,7 @@ export function PublicRunPage({
           </div>
         </div>
 
-        {event.status !== "cancelled" && (
+        {status !== "cancelled" && (
           <div className="run-mobile-cta">
             <a href={actionUrl}>
               {content.actionLabel}
