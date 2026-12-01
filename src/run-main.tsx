@@ -1,6 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { PublicRunPage, type PublicRunEvent } from "./pages/PublicRunPage";
+import {
+  getLegacyEventShareUrl,
+  getPublicRunMetadata,
+  serializeStructuredData,
+  type PublicRunEvent,
+} from "./event-data";
+import { PublicRunPage } from "./pages/PublicRunPage";
 import "./styles/global.css";
 import "./styles/public-run.css";
 
@@ -20,9 +26,7 @@ function getEventSource() {
   const eventUrl = eventSources.get(slug);
   if (!eventUrl) return null;
 
-  const shareUrl = new URL("https://pacematcher.com/");
-  shareUrl.searchParams.set("runclub_events", slug);
-  return { eventUrl, shareUrl: shareUrl.href };
+  return { eventUrl, shareUrl: getLegacyEventShareUrl(slug) };
 }
 
 function setMetaContent(selector: string, content: string) {
@@ -30,65 +34,26 @@ function setMetaContent(selector: string, content: string) {
   if (element) element.content = content;
 }
 
-function updateStructuredData(event: PublicRunEvent, shareUrl: string) {
-  const script = document.head.querySelector<HTMLScriptElement>(
-    'script[type="application/ld+json"]',
-  );
-  if (!script) return;
-
-  const organizerName = event.organizer?.name ?? event.club?.name ?? "";
-  script.textContent = JSON.stringify(
-    {
-      "@context": "https://schema.org",
-      "@type": event.kind === "race" ? "SportsEvent" : "Event",
-      name: event.title,
-      description: event.description,
-      startDate: event.startsAt,
-      eventStatus:
-        event.status === "cancelled"
-          ? "https://schema.org/EventCancelled"
-          : "https://schema.org/EventScheduled",
-      eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-      url: shareUrl,
-      image: "https://pacematcher.com/images/og-pacematcher.jpg",
-      location: {
-        "@type": "Place",
-        name: event.area.label,
-        address: {
-          "@type": "PostalAddress",
-          addressLocality: event.city,
-          addressRegion: "WA",
-          addressCountry: "US",
-        },
-      },
-      organizer: {
-        "@type": "Organization",
-        name: organizerName,
-      },
-    },
-    null,
-    2,
-  );
-}
-
 function updatePageMetadata(event: PublicRunEvent, shareUrl: string) {
-  const pageTitle = `${event.title} · PaceMatcher`;
-  const organizerName = event.organizer?.name ?? event.club?.name ?? "";
-  const summary = `${event.description} · ${event.city} · ${organizerName}`;
+  const metadata = getPublicRunMetadata(event, shareUrl);
 
-  document.title = pageTitle;
-  setMetaContent('meta[name="description"]', event.description);
+  document.title = metadata.title;
+  setMetaContent('meta[name="description"]', metadata.description);
   setMetaContent('meta[name="robots"]', "noindex, nofollow");
-  setMetaContent('meta[property="og:title"]', pageTitle);
-  setMetaContent('meta[property="og:description"]', summary);
+  setMetaContent('meta[property="og:title"]', metadata.title);
+  setMetaContent('meta[property="og:description"]', metadata.description);
   setMetaContent('meta[property="og:url"]', shareUrl);
-  setMetaContent('meta[name="twitter:title"]', pageTitle);
-  setMetaContent('meta[name="twitter:description"]', summary);
+  setMetaContent('meta[name="twitter:title"]', metadata.title);
+  setMetaContent('meta[name="twitter:description"]', metadata.description);
 
   document
     .querySelector<HTMLLinkElement>('link[rel="canonical"]')
     ?.setAttribute("href", shareUrl);
-  updateStructuredData(event, shareUrl);
+
+  const structuredData = document.head.querySelector<HTMLScriptElement>(
+    'script[type="application/ld+json"]',
+  );
+  if (structuredData) structuredData.textContent = serializeStructuredData(metadata);
 }
 
 async function loadRun() {

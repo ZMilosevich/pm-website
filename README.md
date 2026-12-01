@@ -39,6 +39,21 @@ preview server bind to loopback only. The build also generates
 `dist/.pacematcher-managed-paths`, a sorted inventory used by Cloudways
 preflight.
 
+The build fetches the public event feed from
+`https://backend.pacematcher.com/events/details/?show_all=true` and emits one
+crawlable page at `/r/<slug>/` for every validated event. A failed or invalid
+feed stops the build before any event pages are emitted. For an offline or
+deterministic build, set `PACEMATCHER_EVENTS_FIXTURE` to a JSON fixture with the
+same public feed shape:
+
+```bash
+PACEMATCHER_EVENTS_FIXTURE=/absolute/path/to/events.json npm run build
+```
+
+The legacy `/?runclub_events=greenlake-sun-2026` and
+`/?runclub_events=seattle-marathon-2026` routes remain available from the
+preserved local event data.
+
 ## Project structure
 
 ```text

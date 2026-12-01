@@ -4,58 +4,14 @@ import { PublicRunMap } from "../components/PublicRunMap";
 import { RunCountdown } from "../components/RunCountdown";
 import { RunIcon } from "../components/RunIcon";
 import { siteConfig } from "../config";
+import type { EventKind, EventStatus, PublicRunEvent } from "../event-data";
 
 const runStores = [
   { label: "App Store", href: siteConfig.appStoreUrl, icon: "/images/apple-mark-white.svg" },
   { label: "Google Play", href: siteConfig.googlePlayUrl, icon: "/images/google-play-mark-white.svg" },
 ];
 
-type EventStatus = "open" | "full" | "past" | "cancelled";
-type EventKind = "run" | "race";
 type Units = "mi" | "km";
-
-export type PublicRunEvent = {
-  title: string;
-  description: string;
-  kind?: EventKind;
-  status: EventStatus;
-  city: string;
-  startsAt: string;
-  timezone: string;
-  distanceMeters?: number;
-  distances?: Array<{
-    label: string;
-    distanceMeters: number;
-  }>;
-  groupPaceSecondsPerKm?: number;
-  allowsWalkers?: boolean;
-  capacity?: number;
-  attendeeCount: number;
-  club?: {
-    name: string;
-  };
-  organizer?: {
-    name: string;
-  };
-  area: {
-    name: string;
-    label: string;
-    detail: string;
-    latitude: number;
-    longitude: number;
-    zoom: number;
-    course?: {
-      label: string;
-      url: string;
-    };
-  };
-  attendeesPreview: Array<{
-    firstName: string;
-    paceSecondsPerKm?: number;
-    isWalker?: boolean;
-  }>;
-  attendeesHidden: number;
-};
 
 const personColors = ["#ff0055", "#3478d4", "#d9961a", "#1ea36e"];
 

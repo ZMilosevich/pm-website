@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en-US">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0b0d" />
+    <!-- EVENT_PAGE_HEAD -->
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/favicon-192.png" sizes="192x192" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+  </head>
+  <body>
+    <div class="run-loader" id="run-loader" role="status" hidden>
+      <div class="run-loader__content">
+        <span class="run-loader__spinner" aria-hidden="true"></span>
+        <span>Loading event details...</span>
+      </div>
+    </div>
+    <div id="root">
+      <aside class="run-page__banner" id="run-data-error" role="status" hidden>
+        <span>The event details could not be refreshed.</span>
+        <button class="button button--outline" type="button">Try again</button>
+        <a class="button button--outline" href="/">Back to home</a>
+      </aside>
+    </div>
+    <script type="module" src="/src/event-main.tsx"></script>
+  </body>
+</html>

@@ -1,8 +1,15 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { readFile } from "node:fs/promises";
+import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { defineConfig, type Connect, type Plugin } from "vite";
+import {
+  EVENT_FEED_URL,
+  getEventPagePath,
+  injectEventPageHead,
+  parsePublicEventsFeed,
+  type PublicRunEventWithIdentity,
+} from "./src/event-data";
 
 const pageEntries = {
   home: "index.html",
@@ -11,6 +18,7 @@ const pageEntries = {
   app: "app/index.html",
   tracker: "app/tracker/index.html",
   explore: "app/explore/index.html",
+  event: "event.html",
   notFound: "404.html",
 };
 
@@ -23,6 +31,231 @@ const setAssociationContentType: Connect.NextHandleFunction = (req, res, next) =
 
   next();
 };
+
+function eventDataError(message: string, cause?: unknown): Error {
+  return new Error(`PaceMatcher event page build stopped: ${message}`, { cause });
+}
+
+async function loadPublicEvents(): Promise<PublicRunEventWithIdentity[]> {
+  const fixturePath = process.env.PACEMATCHER_EVENTS_FIXTURE?.trim();
+  let payload: string;
+  let source: string;
+
+  if (fixturePath) {
+    source = `fixture ${fixturePath}`;
+    try {
+      payload = await readFile(path.resolve(fixturePath), "utf8");
+    } catch (error) {
+      throw eventDataError(`Could not read the event fixture at ${fixturePath}.`, error);
+    }
+  } else {
+    source = EVENT_FEED_URL;
+    let response: Response;
+    try {
+      response = await fetch(EVENT_FEED_URL, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(20_000),
+      });
+    } catch (error) {
+      throw eventDataError(`Could not fetch the public events feed at ${EVENT_FEED_URL}.`, error);
+    }
+    if (!response.ok) {
+      throw eventDataError(
+        `The public events feed returned HTTP ${response.status} from ${EVENT_FEED_URL}.`,
+      );
+    }
+    payload = await response.text();
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(payload);
+  } catch (error) {
+    throw eventDataError(`The response from ${source} was not valid JSON.`, error);
+  }
+
+  try {
+    const events = parsePublicEventsFeed(parsed);
+    console.log(`PaceMatcher loaded ${events.length} event pages from ${source}.`);
+    return events;
+  } catch (error) {
+    throw eventDataError(error instanceof Error ? error.message : String(error), error);
+  }
+}
+
+function sendEventJson(
+  req: Connect.IncomingMessage,
+  res: import("node:http").ServerResponse,
+  event: PublicRunEventWithIdentity,
+) {
+  const body = `${JSON.stringify(event, null, 2)}\n`;
+  res.writeHead(200, {
+    "Cache-Control": "no-store",
+    "Content-Length": Buffer.byteLength(body),
+    "Content-Type": "application/json; charset=utf-8",
+  });
+  res.end(req.method === "HEAD" ? undefined : body);
+}
+
+function serveGeneratedEventRoutes(): Plugin {
+  let command: "build" | "serve" = "serve";
+  let root = "";
+  let eventsBySlug: Map<string, PublicRunEventWithIdentity> | undefined;
+  let eventsPromise: Promise<PublicRunEventWithIdentity[]> | undefined;
+
+  const getEvents = () => {
+    eventsPromise ??= loadPublicEvents()
+      .then((events) => {
+        eventsBySlug = new Map(events.map((event) => [event.slug, event]));
+        return events;
+      })
+      .catch((error: unknown) => {
+        eventsPromise = undefined;
+        throw error;
+      });
+    return eventsPromise;
+  };
+
+  const assertNoLegacyRouteCollisions = async (events: PublicRunEventWithIdentity[]) => {
+    let entries;
+    try {
+      entries = await readdir(path.join(root, "public", "r"), { withFileTypes: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      throw error;
+    }
+
+    const legacyRoutes = new Set(entries.map((entry) => entry.name));
+    const collisions = events
+      .map((event) => event.slug)
+      .filter((slug) => legacyRoutes.has(slug));
+    if (collisions.length > 0) {
+      throw eventDataError(
+        `Generated event route collides with preserved legacy assets: ${collisions.join(", ")}.`,
+      );
+    }
+  };
+
+  return {
+    name: "pacematcher-generated-event-routes",
+    configResolved(config) {
+      command = config.command;
+      root = config.root;
+    },
+    async buildStart() {
+      if (command === "build") {
+        const events = await getEvents();
+        await assertNoLegacyRouteCollisions(events);
+      }
+    },
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (req.method !== "GET" && req.method !== "HEAD") {
+          next();
+          return;
+        }
+
+        let pathname: string;
+        try {
+          pathname = new URL(req.url ?? "/", "http://localhost").pathname;
+        } catch {
+          next();
+          return;
+        }
+
+        const dataMatch = pathname.match(/^\/r\/([a-z0-9-]+)\/event\.json$/);
+        const pageMatch = pathname.match(/^\/r\/([a-z0-9-]+)\/?$/);
+        if (!dataMatch && !pageMatch) {
+          next();
+          return;
+        }
+
+        if (dataMatch) {
+          try {
+            await access(path.join(root, "public", "r", dataMatch[1], "event.json"));
+            next();
+            return;
+          } catch {
+            // A feed-backed event data route can be served from memory below.
+          }
+        }
+
+        try {
+          await getEvents();
+        } catch {
+          // Static legacy event data remains available when the live feed is offline.
+          next();
+          return;
+        }
+
+        if (dataMatch) {
+          const event = eventsBySlug?.get(dataMatch[1]);
+          if (event) sendEventJson(req, res, event);
+          else next();
+          return;
+        }
+
+        if (!pageMatch) return;
+        const event = eventsBySlug?.get(pageMatch[1]);
+        if (!event) {
+          next();
+          return;
+        }
+
+        try {
+          const template = await readFile(path.resolve(server.config.root, "event.html"), "utf8");
+          const html = await server.transformIndexHtml(
+            getEventPagePath(event.slug),
+            injectEventPageHead(template, event),
+          );
+          res.writeHead(200, {
+            "Cache-Control": "no-store",
+            "Content-Length": Buffer.byteLength(html),
+            "Content-Type": "text/html; charset=utf-8",
+          });
+          res.end(req.method === "HEAD" ? undefined : html);
+        } catch (error) {
+          next(error);
+        }
+      });
+    },
+    generateBundle: {
+      order: "post",
+      async handler(_outputOptions, bundle) {
+        if (command !== "build") return;
+        const events = await getEvents();
+        const templateAsset = bundle["event.html"];
+        if (!templateAsset || templateAsset.type !== "asset") {
+          throw eventDataError("The Vite build did not emit the event page template.");
+        }
+
+        const template =
+          typeof templateAsset.source === "string"
+            ? templateAsset.source
+            : Buffer.from(templateAsset.source).toString("utf8");
+        const renderedPages = events.map((event) => ({
+          event,
+          html: injectEventPageHead(template, event),
+          json: `${JSON.stringify(event, null, 2)}\n`,
+        }));
+        delete bundle["event.html"];
+
+        for (const page of renderedPages) {
+          this.emitFile({
+            type: "asset",
+            fileName: `r/${page.event.slug}/index.html`,
+            source: page.html,
+          });
+          this.emitFile({
+            type: "asset",
+            fileName: `r/${page.event.slug}/event.json`,
+            source: page.json,
+          });
+        }
+      },
+    },
+  };
+}
 
 function servePublicPages(): Plugin {
   const pages = new Set(Object.values(pageEntries).map((entry) => `/${entry}`));
@@ -72,6 +305,33 @@ function servePublicPages(): Plugin {
     configurePreviewServer(server) {
       server.middlewares.use(setAssociationContentType);
       const { root, build } = server.config;
+      server.middlewares.use(async (req, _res, next) => {
+        if (req.method !== "GET" && req.method !== "HEAD") {
+          next();
+          return;
+        }
+
+        let pathname: string;
+        try {
+          pathname = new URL(req.url ?? "/", "http://localhost").pathname;
+        } catch {
+          next();
+          return;
+        }
+        if (!pathname.startsWith("/") || pathname.includes("..")) {
+          next();
+          return;
+        }
+
+        const directoryIndex = `${pathname.replace(/\/$/, "")}/index.html`;
+        try {
+          await access(path.resolve(root, build.outDir, directoryIndex.slice(1)));
+          req.url = directoryIndex + (req.url?.slice(pathname.length) ?? "");
+        } catch {
+          // Let the normal static and 404 handlers process this request.
+        }
+        next();
+      });
       return () => server.middlewares.use(middleware(
         () => readFile(path.resolve(root, build.outDir, pageEntries.notFound), "utf8"),
       ));
@@ -81,7 +341,7 @@ function servePublicPages(): Plugin {
 
 export default defineConfig({
   appType: "mpa",
-  plugins: [react(), tailwindcss(), servePublicPages()],
+  plugins: [react(), tailwindcss(), serveGeneratedEventRoutes(), servePublicPages()],
   build: {
     target: "es2022",
     sourcemap: false,
