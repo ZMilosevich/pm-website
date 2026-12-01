@@ -201,7 +201,7 @@ export function PublicRunPage({
       ? 0
       : Math.min((visibleAttendeeCount / capacity) * 100, 100);
   const hasAppAction = status === "open" || status === "full";
-  const actionUrl = kind === "race" && status === "past"
+  const actionUrl = kind === "race" && (status === "open" || status === "past")
     ? "https://app.pacematcher.com/app/explore"
     : hasAppAction ? "#run-download" : "/#runclubs";
   const paceTolerance = units === "mi" ? "15 sec/mi" : "9 sec/km";
