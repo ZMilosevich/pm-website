@@ -31,6 +31,9 @@ function formatPace(secondsPerKm: number, units: Units) {
 }
 
 function getEventContent(status: EventStatus, city: string, kind: EventKind) {
+  const location = city.trim();
+  const locationSuffix = location ? ` · ${location}` : "";
+
   if (kind === "run") {
     switch (status) {
       case "full":
@@ -38,21 +41,21 @@ function getEventContent(status: EventStatus, city: string, kind: EventKind) {
           actionLabel: "Join the waitlist in the app",
           reassurance: "This run is full. Download PaceMatcher to join the waitlist.",
           joinTitle: "Join the waitlist in the app",
-          tag: `Run club event · ${city}`,
+          tag: `Run club event${locationSuffix}`,
         };
       case "past":
         return {
           actionLabel: "See this club's next runs",
           reassurance: "This run has ended. Explore other PaceMatcher run clubs.",
           joinTitle: "See this club's next runs",
-          tag: `Past event · ${city}`,
+          tag: `Past event${locationSuffix}`,
         };
       case "cancelled":
         return {
           actionLabel: "Find another run",
           reassurance: "This event has been cancelled. Explore other PaceMatcher run clubs.",
           joinTitle: "Find another run",
-          tag: `Cancelled event · ${city}`,
+          tag: `Cancelled event${locationSuffix}`,
         };
       case "open":
         return {
@@ -60,7 +63,7 @@ function getEventContent(status: EventStatus, city: string, kind: EventKind) {
           reassurance:
             "RSVP is completed in the PaceMatcher app. This public sample shows the event details and official download choices.",
           joinTitle: "RSVP to this run",
-          tag: `Run club event · ${city}`,
+          tag: `Run club event${locationSuffix}`,
         };
     }
   }
@@ -71,21 +74,21 @@ function getEventContent(status: EventStatus, city: string, kind: EventKind) {
         actionLabel: "Join the race waitlist in the app",
         reassurance: "This race is full. Download PaceMatcher to join the waitlist.",
         joinTitle: "See this race in PaceMatcher",
-        tag: `Full race · ${city}`,
+        tag: `Full race${locationSuffix}`,
       };
     case "past":
       return {
         actionLabel: "See more races",
         reassurance: "This race has ended. Explore other events in PaceMatcher.",
         joinTitle: "Past race",
-        tag: `Race over · ${city}`,
+        tag: `Race over${locationSuffix}`,
       };
     case "cancelled":
       return {
         actionLabel: "Find another race",
         reassurance: "This event has been cancelled. Explore other events in PaceMatcher.",
         joinTitle: "Cancelled race",
-        tag: `Cancelled race · ${city}`,
+        tag: `Cancelled race${locationSuffix}`,
       };
     case "open":
       return {
@@ -93,7 +96,7 @@ function getEventContent(status: EventStatus, city: string, kind: EventKind) {
         reassurance:
           "This public demo shows how the race appears in PaceMatcher. Use the official organizer for registration and race-day details.",
         joinTitle: "See this race in PaceMatcher",
-        tag: `Race · ${city}`,
+        tag: `Race${locationSuffix}`,
       };
   }
 }
@@ -184,6 +187,7 @@ export function PublicRunPage({
       : event.distanceMeters
         ? [{ label: "", distanceMeters: event.distanceMeters }]
         : [];
+  const areaDetail = event.area.detail.trim();
   const capacity =
     typeof event.capacity === "number" &&
     Number.isFinite(event.capacity) &&
@@ -270,23 +274,25 @@ export function PublicRunPage({
                 {description}
               </p>
 
-              <section className="run-stats" aria-label={`${kind === "race" ? "Race" : "Run"} details`}>
+              <section className={distances.length ? "run-stats run-stats--with-distance" : "run-stats"} aria-label={`${kind === "race" ? "Race" : "Run"} details`}>
                 <EventStat icon={<RunIcon name="calendar-days" />} label="Date">
                   <time dateTime={event.startsAt}>{dateFormatter.format(startsAt)}</time>
                 </EventStat>
                 <EventStat icon={<RunIcon name="clock" />} label="Start">
                   {timeFormatter.format(startsAt)}
                 </EventStat>
-                <EventStat icon={<RunIcon name="route" />} label="Distance">
-                  <span className="run-distance-list">
-                    {distances.map((distance) => (
-                      <span key={distance.label || distance.distanceMeters}>
-                        {distance.label && <small>{distance.label}</small>}
-                        {formatDistance(distance.distanceMeters, units)}
-                      </span>
-                    ))}
-                  </span>
-                </EventStat>
+                {distances.length > 0 && (
+                  <EventStat icon={<RunIcon name="route" />} label="Distance">
+                    <span className="run-distance-list">
+                      {distances.map((distance) => (
+                        <span key={distance.label || distance.distanceMeters}>
+                          {distance.label && <small>{distance.label}</small>}
+                          {formatDistance(distance.distanceMeters, units)}
+                        </span>
+                      ))}
+                    </span>
+                  </EventStat>
+                )}
                 {typeof event.groupPaceSecondsPerKm === "number" && (
                   <EventStat
                     className="run-stat--pace"
@@ -320,7 +326,7 @@ export function PublicRunPage({
                         </>
                       )}
                     </h2>
-                    <p>{event.area.detail}</p>
+                    {areaDetail && <p>{areaDetail}</p>}
                   </div>
                 </div>
               </section>

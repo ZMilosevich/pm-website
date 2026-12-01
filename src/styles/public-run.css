@@ -161,8 +161,12 @@
 .run-stats {
   display: grid;
   margin-top: 2.15rem;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem;
+}
+
+.run-stats--with-distance {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .run-stat {
@@ -393,6 +397,10 @@
   padding: 1.25rem 1.35rem 1.3rem;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.75rem;
+}
+
+.run-map-card__meeting > div:not(:has(p)) {
+  align-self: center;
 }
 
 .run-map-card__map-icon {
