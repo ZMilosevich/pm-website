@@ -1,5 +1,5 @@
 export type FooterDestination = {
-  key: "instagram" | "linkedin" | "faq" | "privacy" | "terms";
+  key: "races" | "instagram" | "linkedin" | "faq" | "privacy" | "terms";
   label: string;
   url: string;
 };
@@ -18,6 +18,11 @@ export const siteConfig = {
 } as const;
 
 export const footerDestinations: FooterDestination[] = [
+  {
+    key: "races",
+    label: "Races",
+    url: "/races/",
+  },
   {
     key: "instagram",
     label: "Instagram",

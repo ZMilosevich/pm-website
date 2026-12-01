@@ -10,6 +10,7 @@ import {
   parsePublicEventsFeed,
   type PublicRunEventWithIdentity,
 } from "./src/event-data";
+import { injectRaceDirectoryPage } from "./src/race-directory";
 
 const pageEntries = {
   home: "index.html",
@@ -19,6 +20,7 @@ const pageEntries = {
   tracker: "app/tracker/index.html",
   explore: "app/explore/index.html",
   event: "event.html",
+  races: "races/index.html",
   notFound: "404.html",
 };
 
@@ -165,7 +167,8 @@ function serveGeneratedEventRoutes(): Plugin {
 
         const dataMatch = pathname.match(/^\/r\/([a-z0-9-]+)\/event\.json$/);
         const pageMatch = pathname.match(/^\/r\/([a-z0-9-]+)\/?$/);
-        if (!dataMatch && !pageMatch) {
+        const raceDirectoryMatch = /^\/races\/?$/.test(pathname);
+        if (!dataMatch && !pageMatch && !raceDirectoryMatch) {
           next();
           return;
         }
@@ -180,11 +183,38 @@ function serveGeneratedEventRoutes(): Plugin {
           }
         }
 
+        let events: PublicRunEventWithIdentity[];
         try {
-          await getEvents();
-        } catch {
+          events = await getEvents();
+        } catch (error) {
+          if (raceDirectoryMatch) {
+            next(error);
+            return;
+          }
           // Static legacy event data remains available when the live feed is offline.
           next();
+          return;
+        }
+
+        if (raceDirectoryMatch) {
+          try {
+            const template = await readFile(
+              path.resolve(server.config.root, pageEntries.races),
+              "utf8",
+            );
+            const html = await server.transformIndexHtml(
+              "/races/",
+              injectRaceDirectoryPage(template, events),
+            );
+            res.writeHead(200, {
+              "Cache-Control": "no-store",
+              "Content-Length": Buffer.byteLength(html),
+              "Content-Type": "text/html; charset=utf-8",
+            });
+            res.end(req.method === "HEAD" ? undefined : html);
+          } catch (error) {
+            next(error);
+          }
           return;
         }
 
@@ -233,12 +263,21 @@ function serveGeneratedEventRoutes(): Plugin {
           typeof templateAsset.source === "string"
             ? templateAsset.source
             : Buffer.from(templateAsset.source).toString("utf8");
+        const raceTemplateAsset = bundle[pageEntries.races];
+        if (!raceTemplateAsset || raceTemplateAsset.type !== "asset") {
+          throw eventDataError("The Vite build did not emit the race directory template.");
+        }
+        const raceTemplate =
+          typeof raceTemplateAsset.source === "string"
+            ? raceTemplateAsset.source
+            : Buffer.from(raceTemplateAsset.source).toString("utf8");
         const renderedPages = events.map((event) => ({
           event,
           html: injectEventPageHead(template, event),
           json: `${JSON.stringify(event, null, 2)}\n`,
         }));
         delete bundle["event.html"];
+        delete bundle[pageEntries.races];
 
         for (const page of renderedPages) {
           this.emitFile({
@@ -252,6 +291,12 @@ function serveGeneratedEventRoutes(): Plugin {
             source: page.json,
           });
         }
+
+        this.emitFile({
+          type: "asset",
+          fileName: "races/index.html",
+          source: injectRaceDirectoryPage(raceTemplate, events),
+        });
       },
     },
   };

@@ -20,8 +20,9 @@ encode_manifest() {
 write_artifact() {
   local artifact="$1"
   local label="$2"
-  mkdir -p "$artifact/assets" "$artifact/images"
+  mkdir -p "$artifact/assets" "$artifact/images" "$artifact/races"
   printf '<h1>%s</h1>\n' "$label" > "$artifact/index.html"
+  printf '<h1>%s</h1>\n' "$label" > "$artifact/races/index.html"
   printf 'console.log("%s")\n' "$label" > "$artifact/assets/app.js"
   printf 'image-%s\n' "$label" > "$artifact/images/runner.webp"
   printf '%s\n' "$marker_text" > "$artifact/.pacematcher-deploy"
@@ -30,7 +31,8 @@ write_artifact() {
     '.pacematcher-managed-paths' \
     'assets/app.js' \
     'images/runner.webp' \
-    'index.html' | LC_ALL=C sort > "$artifact/.pacematcher-managed-paths"
+    'index.html' \
+    'races/index.html' | LC_ALL=C sort > "$artifact/.pacematcher-managed-paths"
 }
 
 preflight_line="$(grep -n 'scripts/cloudways-preflight.sh' "$workflow" | cut -d: -f1)"
@@ -38,9 +40,10 @@ assets_line="$(grep -n "include='/assets/" "$workflow" | cut -d: -f1)"
 event_data_line="$(grep -nF "include='/r/*/event.json'" "$workflow" | cut -d: -f1)"
 index_line="$(grep -n "include='/index.html'" "$workflow" | cut -d: -f1)"
 run_index_line="$(grep -nF "include='/r/*/index.html'" "$workflow" | cut -d: -f1)"
+races_index_line="$(grep -nF "include='/races/index.html'" "$workflow" | cut -d: -f1)"
 manifest_finalize_line="$(grep -n 'mv .*managed-paths.stage' "$workflow" | cut -d: -f1)"
 purge_line="$(grep -nF 'name: Purge Cloudways application cache' "$workflow" | cut -d: -f1)"
-if [[ -z "$preflight_line" || -z "$assets_line" || -z "$index_line" || -z "$manifest_finalize_line" ]]; then
+if [[ -z "$preflight_line" || -z "$assets_line" || -z "$index_line" || -z "$races_index_line" || -z "$manifest_finalize_line" ]]; then
   printf 'FAIL: workflow ordering markers are missing\n' >&2
   exit 1
 fi
@@ -53,6 +56,8 @@ fi
   { printf 'FAIL: event data must transfer with assets, before HTML\n' >&2; exit 1; }
 [[ "$index_line" -lt "$run_index_line" && "$run_index_line" -lt "$manifest_finalize_line" ]] ||
   { printf 'FAIL: run HTML must transfer after its dependencies and before manifest finalization\n' >&2; exit 1; }
+[[ "$assets_line" -lt "$races_index_line" && "$races_index_line" -lt "$manifest_finalize_line" ]] ||
+  { printf 'FAIL: race directory HTML must transfer after assets and before manifest finalization\n' >&2; exit 1; }
 
 for association in apple-app-site-association apple-app-site-association.json assetlinks.json; do
   association_line="$(grep -nF "include='/.well-known/$association'" "$workflow" | cut -d: -f1)"
@@ -77,10 +82,11 @@ run_preflight() {
 simulate_transfer() {
   local artifact="$1"
   local target="$2"
-  mkdir -p "$target/assets" "$target/images"
+  mkdir -p "$target/assets" "$target/images" "$target/races"
   cp "$artifact/assets/app.js" "$target/assets/app.js"
   cp "$artifact/images/runner.webp" "$target/images/runner.webp"
   cp "$artifact/index.html" "$target/index.html"
+  cp "$artifact/races/index.html" "$target/races/index.html"
   mv "$target/.pacematcher-managed-paths.stage" "$target/.pacematcher-managed-paths"
 }
 
@@ -106,6 +112,7 @@ run_preflight "$artifact_two" "$target_repeat" >/dev/null
 simulate_transfer "$artifact_two" "$target_repeat"
 [[ "$(cat "$target_repeat/index.html")" == "<h1>release-two</h1>" ]]
 grep -Fqx "assets/app.js" "$target_repeat/.pacematcher-managed-paths"
+grep -Fqx "races/index.html" "$target_repeat/.pacematcher-managed-paths"
 printf 'PASS: initial empty root and repeated release\n'
 
 target_bootstrap="$test_root/bootstrap/public_html"
