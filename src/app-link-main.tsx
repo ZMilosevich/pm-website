@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Logo } from "./components/Logo";
 import { StoreBadges } from "./components/StoreBadges";
+import { siteConfig } from "./config";
+import { getDevicePlatform } from "./device-platform";
 import "./styles/global.css";
 import "./styles/app-link.css";
 
@@ -31,6 +33,15 @@ const { page: pageName } = root.dataset;
 const page = pageName === "tracker" || pageName === "explore" || pageName === "connect"
   ? pages[pageName]
   : invite;
+
+if (pageName === "connect") {
+  const platform = getDevicePlatform();
+  if (platform === "ios") {
+    window.location.replace(siteConfig.appStoreUrl);
+  } else if (platform === "android") {
+    window.location.replace(siteConfig.googlePlayUrl);
+  }
+}
 
 createRoot(root).render(
   <StrictMode>

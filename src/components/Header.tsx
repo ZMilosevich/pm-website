@@ -1,6 +1,7 @@
 import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { siteConfig } from "../config";
+import { getDevicePlatform } from "../device-platform";
 import { Logo } from "./Logo";
 import { StoreBadges } from "./StoreBadges";
 
@@ -12,26 +13,10 @@ const navigation = [
   { label: "About", href: "#our-story" },
 ] as const;
 
-type DevicePlatform = "ios" | "android" | "other";
-
 type HeaderProps = {
   homeLinkBase?: string;
   showNavigation?: boolean;
 };
-
-function getDevicePlatform(): DevicePlatform {
-  if (typeof navigator === "undefined") return "other";
-
-  const userAgent = navigator.userAgent;
-  if (/android/i.test(userAgent)) return "android";
-  if (
-    /iPad|iPhone|iPod/i.test(userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
-  ) {
-    return "ios";
-  }
-  return "other";
-}
 
 export function Header({ homeLinkBase = "", showNavigation = true }: HeaderProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
