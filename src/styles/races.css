@@ -1,10 +1,5 @@
 .races-page {
-  min-height: calc(100vh - var(--header-height));
-  border-bottom: 1px solid var(--color-border);
-  padding-block: clamp(4rem, 8vw, 7rem) clamp(4rem, 7vw, 6rem);
-  background:
-    linear-gradient(180deg, rgb(255 0 85 / 6%), transparent 22rem),
-    var(--color-bg);
+  padding-block: clamp(3rem, 8vw, 3rem) clamp(4rem, 7vw, 3rem);
 }
 
 .races-intro {
