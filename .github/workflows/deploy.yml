@@ -90,7 +90,7 @@ jobs:
             exit 1
           fi
 
-          for deep_link_file in app/index.html app/tracker/index.html app/explore/index.html \
+          for deep_link_file in app/index.html app/tracker/index.html app/explore/index.html app/connect/index.html \
             .well-known/apple-app-site-association .well-known/apple-app-site-association.json \
             .well-known/assetlinks.json; do
             if [[ ! -s "dist/$deep_link_file" ]]; then
@@ -194,6 +194,8 @@ jobs:
             --include='/app/tracker/index.html' \
             --include='/app/explore/' \
             --include='/app/explore/index.html' \
+            --include='/app/connect/' \
+            --include='/app/connect/index.html' \
             --include='/races/' \
             --include='/races/index.html' \
             --include='/r/' \

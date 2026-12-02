@@ -20,8 +20,17 @@ const explore = {
   description: "Explore brings together training stories and fitness tips. Download PaceMatcher and open the Explore tab to start reading.",
 };
 
+const connect = {
+  title: "Connect with a runner",
+  description: "Install or update PaceMatcher on this device. Then open PaceMatcher, open the Find menu, choose My QR code, then tap Scan and scan the runner’s code again.",
+};
+
+const pages = { tracker, explore, connect };
 const root = document.getElementById("root")!;
-const page = root.dataset.page === "tracker" ? tracker : root.dataset.page === "explore" ? explore : invite;
+const { page: pageName } = root.dataset;
+const page = pageName === "tracker" || pageName === "explore" || pageName === "connect"
+  ? pages[pageName]
+  : invite;
 
 createRoot(root).render(
   <StrictMode>

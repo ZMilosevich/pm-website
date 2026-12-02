@@ -63,7 +63,7 @@ for association in apple-app-site-association apple-app-site-association.json as
   association_line="$(grep -nF "include='/.well-known/$association'" "$workflow" | cut -d: -f1)"
   [[ "$association_line" -lt "$manifest_finalize_line" ]] ||
     { printf 'FAIL: %s must transfer before manifest finalization\n' "$association" >&2; exit 1; }
-  for fallback in app app/tracker app/explore; do
+  for fallback in app app/tracker app/explore app/connect; do
     fallback_line="$(grep -nF "include='/$fallback/index.html'" "$workflow" | cut -d: -f1)"
     [[ "$assets_line" -lt "$fallback_line" && "$fallback_line" -lt "$association_line" ]] ||
       { printf 'FAIL: %s HTML must transfer after assets and before %s\n' "$fallback" "$association" >&2; exit 1; }

@@ -216,7 +216,7 @@ is an application setting and must be configured once in the Cloudways panel.
 
 ### App links and browser fallbacks
 
-The build includes the three browser fallbacks and the two files from
+The build includes the four browser fallbacks and the two files from
 `public/.well-known/`. The deployment uploads the pages before the associations.
 
 On the Lightning Stack, use [Cloudways Web Rules](https://support.cloudways.com/en/articles/12597858-how-to-create-and-manage-web-rules-in-cloudways)
@@ -229,6 +229,7 @@ source for each rule.
 | `/app` | `/app/index.html` |
 | `/app/tracker` | `/app/tracker/index.html` |
 | `/app/explore` | `/app/explore/index.html` |
+| `/app/connect` | `/app/connect/index.html` |
 
 After deploying, add an internal rewrite from
 `/.well-known/apple-app-site-association` to
@@ -243,7 +244,7 @@ On the Hybrid Stack, add the equivalent settings to the existing Apache
 
 ```apache
 RewriteEngine On
-RewriteRule ^(app(?:/(?:tracker|explore))?)$ $1/index.html [L]
+RewriteRule ^(app(?:/(?:tracker|explore|connect))?)$ $1/index.html [L]
 
 <Files "apple-app-site-association">
     ForceType application/json
@@ -253,13 +254,13 @@ RewriteRule ^(app(?:/(?:tracker|explore))?)$ $1/index.html [L]
 After deploying and applying the rules, check the exact public URLs:
 
 ```bash
-for path in /app /app/tracker /app/explore \
+for path in /app /app/tracker /app/explore '/app/connect?user_id=1' \
   /.well-known/apple-app-site-association /.well-known/assetlinks.json; do
   curl -sS -D - -o /dev/null "https://pacematcher.com${path}"
 done
 ```
 
-Expect HTTP 200 for all five URLs and `application/json` for both association
+Expect HTTP 200 for all six URLs and `application/json` for both association
 responses. Open each page in a browser and check both store links. Verify the
 links on devices with the signed iOS and Play-distributed Android app before
 changing either mobile invite action to `https://pacematcher.com/app`.

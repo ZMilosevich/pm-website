@@ -19,6 +19,7 @@ const pageEntries = {
   app: "app/index.html",
   tracker: "app/tracker/index.html",
   explore: "app/explore/index.html",
+  connect: "app/connect/index.html",
   event: "event.html",
   races: "races/index.html",
   notFound: "404.html",
